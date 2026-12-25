@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "6f0c7c0e-3a0b-4a53-9d53-0d4f7b1f2c86",
+    "name": "Manubrium Requests",
+    "overview": "Ask for movies and shows, with Seerr kept off the internet",
+    "description": "Adds an \"Add movies or shows\" button to Jellyfin's web page and to the Manubrium app. Requests go to Seerr through Jellyfin, as the person who is signed in, so Seerr's port never has to be opened.",
+    "owner": "MysticManVP",
+    "category": "General",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "First version.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/MysticManVP/jellyfin-plugin-manubrium-requests/releases/download/v1.0.0/manubrium-requests_1.0.0.0.zip",
+        "checksum": "3a1e120124c6c6e8d822a98b936b412b",
+        "timestamp": "2026-12-25T05:17:09Z"
+      }
+    ]
+  }
+]

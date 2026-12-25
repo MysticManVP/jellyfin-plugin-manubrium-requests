@@ -20,14 +20,11 @@ Needs Jellyfin 12 and Seerr 3. Written against Seerr 3.5's API.
 
 ## Install
 
-1. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download) and build:
+1. In Jellyfin, open Dashboard, Plugins and add a repository (Manage Repositories) with this address:
    ```
-   dotnet build -c Release src
+   https://raw.githubusercontent.com/MysticManVP/jellyfin-plugin-manubrium-requests/main/manifest.json
    ```
-2. In Jellyfin's `plugins` folder, make a folder named `Manubrium Requests_1.0.0.0` and put
-   `src/bin/Release/net10.0/Manubrium.Requests.dll` in it.
-   The `plugins` folder is `C:\ProgramData\Jellyfin\Server\plugins` on Windows and
-   `/var/lib/jellyfin/plugins` on most Linux installs.
+2. Find **Manubrium Requests** in the plugin list and install it.
 3. Restart Jellyfin.
 4. Open Dashboard, Plugins, Manubrium Requests. Enter Seerr's address (like `http://192.168.1.10:5055`)
    and its API key (Seerr: Settings, General), then press **Save and test**.
@@ -36,7 +33,9 @@ Needs Jellyfin 12 and Seerr 3. Written against Seerr 3.5's API.
 If your router forwards Seerr's port, remove that. If Seerr's CSRF protection is on, turn it off: it blocks
 every program that uses Seerr's API key, this one included.
 
-To remove it all, delete the plugin's folder and restart. No Jellyfin files are changed.
+The button in the desktop app needs a Manubrium version that has it (newer than 0.2.2).
+
+To remove the plugin, uninstall it under Dashboard, Plugins and restart. No Jellyfin files are changed.
 
 ## Options
 
@@ -74,11 +73,15 @@ All under `/Manubrium/Requests`: `GET /Status`, `GET /Trending?page=`, `GET /Sea
 `GET /Shows/{tmdbId}/Seasons`, `POST /` with `{ "Type": "movie" | "tv", "Id": 603, "Seasons": [1, 2] }`,
 and `POST /Test` for administrators.
 
-## Tests
+## Build and release
 
 ```
 dotnet test test
+dotnet build -c Release src
 ```
+
+For a release, zip `src/bin/Release/net10.0/Manubrium.Requests.dll` on its own, attach it to a GitHub release,
+and add the version to the top of `versions` in `manifest.json` with the zip's address and MD5 checksum.
 
 ## License
 
