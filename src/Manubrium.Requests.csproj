@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <AssemblyName>Manubrium.Requests</AssemblyName>
+    <RootNamespace>Manubrium.Requests</RootNamespace>
+    <Version>1.0.0.0</Version>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <DebugType>none</DebugType>
+    <!-- no local folder names inside the DLL -->
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <!-- the server already has these; the plugin ships as one DLL with no other packages -->
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.0" ExcludeAssets="runtime" />
+    <EmbeddedResource Include="config.html" LogicalName="Manubrium.Requests.config.html" />
+    <EmbeddedResource Include="web.js" LogicalName="Manubrium.Requests.web.js" />
+    <InternalsVisibleTo Include="Manubrium.Requests.Tests" />
+  </ItemGroup>
+</Project>

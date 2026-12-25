@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html>
+<head><title>Manubrium Requests</title></head>
+<body>
+<div id="ManubriumRequestsPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+  <div data-role="content">
+    <div class="content-primary">
+      <form id="ManubriumRequestsForm">
+        <h1>Manubrium Requests</h1>
+        <p>Only this Jellyfin server talks to Seerr. Don't forward Seerr's port on your router.</p>
+        <div class="inputContainer">
+          <input id="mrUrl" type="url" is="emby-input" label="Seerr address" placeholder="http://192.168.1.10:5055" autocomplete="off" />
+          <div class="fieldDescription">An address inside your home network. Public addresses are refused.</div>
+        </div>
+        <div class="inputContainer">
+          <input id="mrKey" type="password" is="emby-input" label="Seerr API key" autocomplete="new-password" />
+          <div class="fieldDescription"><span id="mrKeyState"></span> In Seerr: Settings, General, API Key.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label><input id="mrAuto" type="checkbox" is="emby-checkbox" /><span>Approve requests automatically</span></label>
+          <div class="fieldDescription checkboxFieldDescription">Everything people request is approved right away. Their request limits in Seerr still apply. When off, requests wait for you in Seerr, except from people who have Auto-Approve there.</div>
+        </div>
+        <div class="checkboxContainer checkboxContainer-withDescription">
+          <label><input id="mrWeb" type="checkbox" is="emby-checkbox" /><span>Show the button in Jellyfin's web page too</span></label>
+          <div class="fieldDescription checkboxFieldDescription">Only people who may request in Seerr see it. Reload the page after changing this.</div>
+        </div>
+        <button is="emby-button" type="submit" class="raised button-submit block"><span>Save and test</span></button>
+        <p id="mrResult" role="status"></p>
+        <p>People can request once their Jellyfin account is imported into Seerr (Users, Import Jellyfin Users). What each person may request, and how much, is set in Seerr.</p>
+      </form>
+    </div>
+  </div>
+  <script type="text/javascript">
+    (function () {
+      var ID = '6f0c7c0e-3a0b-4a53-9d53-0d4f7b1f2c86';
+      var page = document.querySelector('#ManubriumRequestsPage');
+      var el = function (id) { return page.querySelector(id); };
+      function show(c) {
+        el('#mrUrl').value = c.SeerrUrl || '';
+        el('#mrKey').value = '';
+        el('#mrAuto').checked = !!c.AutoApprove;
+        el('#mrWeb').checked = !!c.WebButton;
+        el('#mrKeyState').textContent = c.HasApiKey ? 'A key is saved. Leave this empty to keep it. Changing the address needs the key again.' : 'No key saved yet.';
+      }
+      function load() { return ApiClient.getPluginConfiguration(ID).then(function (c) { show(c); return c; }); }
+      page.addEventListener('pageshow', load);
+      el('#ManubriumRequestsForm').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var out = el('#mrResult');
+        out.textContent = 'Testing…';
+        ApiClient.updatePluginConfiguration(ID, { SeerrUrl: el('#mrUrl').value, NewApiKey: el('#mrKey').value, AutoApprove: el('#mrAuto').checked, WebButton: el('#mrWeb').checked })
+          .then(load, function () { throw 'Not saved. Check the address (like http://192.168.1.10:5055) and the key.'; })
+          .then(function (c) {
+            if (!c.SeerrUrl) return 'Saved. Requests are off.';
+            if (!c.HasApiKey) throw 'Saved, but the API key is missing. Enter it again.';
+            return ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('Manubrium/Requests/Test'), dataType: 'json' }).then(function (r) {
+              return r.Linked ? 'It works.' : 'Connected, but your own Jellyfin account isn\'t imported into Seerr yet.';
+            }, function (r) {
+              return (r && r.text ? r.text() : Promise.resolve('')).then(function (t) { throw 'Saved, but the test failed. ' + t; });
+            });
+          })
+          .then(function (t) { out.textContent = t; }, function (t) { out.textContent = typeof t === 'string' ? t : 'Something went wrong.'; });
+        return false;
+      });
+    })();
+  </script>
+</div>
+</body>
+</html>
