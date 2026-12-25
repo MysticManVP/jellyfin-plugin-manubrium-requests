@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.0.1.0",
+        "changelog": "A cleaner outline button that fits Jellyfin's top bar.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/MysticManVP/jellyfin-plugin-manubrium-requests/releases/download/v1.0.1/manubrium-requests_1.0.1.0.zip",
+        "checksum": "29dac0313946445c5305421cce27bc63",
+        "timestamp": "2026-12-25T05:29:31Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "First version.",
         "targetAbi": "12.0.0.0",

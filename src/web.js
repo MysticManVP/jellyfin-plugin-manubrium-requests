@@ -323,7 +323,13 @@
     }
     if (!button) {
       button = el('button', 'mrq-add');
-      button.append(el('b', '', '+'), el('span', '', 'Add movies or shows'));
+      var plus = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      plus.setAttribute('viewBox', '0 0 16 16');
+      plus.setAttribute('aria-hidden', 'true');
+      var line = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      line.setAttribute('d', 'M8 2.5v11M2.5 8h11');
+      plus.append(line);
+      button.append(plus, el('span', '', 'Add movies or shows'));
       button.title = 'Add movies or shows';
       button.setAttribute('aria-label', button.title);
       button.onclick = openScreen;
@@ -366,9 +372,9 @@
 
   var css = el('style');
   css.textContent =
-    '.mrq-add{display:inline-flex;align-items:center;gap:.35em;height:2.4em;padding:0 1.1em 0 .8em;margin:0 .6em;border:0;border-radius:99px;font:600 .9em/1 inherit;font-family:inherit;white-space:nowrap;cursor:pointer;color:#0a0b10;background:linear-gradient(135deg,#8ea2ff,#b28dff 55%,#ff8fc7);box-shadow:0 0 16px rgba(178,141,255,.35);flex:none;align-self:center;vertical-align:middle}' +
-    '.mrq-add:hover,.mrq-add:focus-visible{filter:brightness(1.1)}.mrq-add b{font-size:1.4em;line-height:1}' +
-    '@media(max-width:900px){.mrq-add{padding:0 .85em}.mrq-add span{display:none}}' +
+    '.mrq-add{display:inline-flex;align-items:center;justify-content:center;gap:7px;height:34px;padding:0 14px 0 11px;margin:0 8px;box-sizing:border-box;border:1px solid rgba(255,255,255,.45);border-color:color-mix(in srgb,currentColor 45%,transparent);border-radius:99px;background:none;color:inherit;font-family:inherit;font-size:14px;font-weight:500;line-height:1;white-space:nowrap;cursor:pointer;flex:none;align-self:center;vertical-align:middle;transition:background .2s,border-color .2s}' +
+    '.mrq-add:hover,.mrq-add:focus-visible{background:rgba(127,127,127,.25);border-color:currentColor}.mrq-add svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}' +
+    '@media(max-width:900px){.mrq-add{width:34px;padding:0;margin:0 4px}.mrq-add span{display:none}}' +
     '.mrq-screen{position:fixed;inset:0;z-index:1250;overflow-y:auto;padding:24px clamp(16px,4vw,64px) 60px;background:#101010;color:#eee;font-family:inherit;font-size:15px;box-sizing:border-box;user-select:none}' +
     '.mrq-screen *{box-sizing:border-box}.mrq-screen [hidden]{display:none!important}.mrq-screen button,.mrq-screen input{font:inherit;color:inherit}.mrq-screen button{cursor:pointer}.mrq-screen button:disabled{opacity:.45;cursor:default}' +
     '.mrq-screen :focus-visible{outline:2px solid #8ea2ff;outline-offset:2px}.mrq-box:focus{outline:0!important}' +
