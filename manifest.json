@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "A title now opens with its banner, ratings, genres, status and release dates from Seerr. The list loads more by itself as you scroll.",
+        "targetAbi": "12.0.0.0",
+        "sourceUrl": "https://github.com/MysticManVP/jellyfin-plugin-manubrium-requests/releases/download/v1.1.0/manubrium-requests_1.1.0.0.zip",
+        "checksum": "ff7b1a48bbe743dd68a4f133a0fa3e8b",
+        "timestamp": "2026-12-26T18:43:35Z"
+      },
+      {
         "version": "1.0.1.0",
         "changelog": "A cleaner outline button that fits Jellyfin's top bar.",
         "targetAbi": "12.0.0.0",
