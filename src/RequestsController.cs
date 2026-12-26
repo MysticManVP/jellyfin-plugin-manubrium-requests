@@ -20,6 +20,7 @@ public record AskBody([Required] string Type, [Range(1, int.MaxValue)] int Id, i
 public class RequestsController(SeerrClient seerr, RateLimit limit, ILogger<RequestsController> log) : ControllerBase
 {
     private const int PerMinute = 60; // searching sends one every time typing pauses
+    private const int LooksPerMinute = 120; // opening a title sends two
     private const int AsksPerMinute = 10;
 
     /// <summary>Tells the app whether to show its button.</summary>
@@ -47,6 +48,18 @@ public class RequestsController(SeerrClient seerr, RateLimit limit, ILogger<Requ
             var user = await Requester(me, ct).ConfigureAwait(false);
             return user.Shows ? await seerr.Seasons(user, id, ct).ConfigureAwait(false) : throw NotAllowed();
         });
+
+    [HttpGet("Movies/{id:int:min(1)}")]
+    public Task<ActionResult> Movie(int id, CancellationToken ct) => Look("movie", (user, type) => seerr.About(user, type, id, ct), ct);
+
+    [HttpGet("Shows/{id:int:min(1)}")]
+    public Task<ActionResult> Show(int id, CancellationToken ct) => Look("tv", (user, type) => seerr.About(user, type, id, ct), ct);
+
+    [HttpGet("Movies/{id:int:min(1)}/Ratings")]
+    public Task<ActionResult> MovieRatings(int id, CancellationToken ct) => Look("movie", (user, type) => seerr.Ratings(user, type, id, ct), ct);
+
+    [HttpGet("Shows/{id:int:min(1)}/Ratings")]
+    public Task<ActionResult> ShowRatings(int id, CancellationToken ct) => Look("tv", (user, type) => seerr.Ratings(user, type, id, ct), ct);
 
     [HttpPost]
     [RequestSizeLimit(4096)]
@@ -77,6 +90,14 @@ public class RequestsController(SeerrClient seerr, RateLimit limit, ILogger<Requ
     [Authorize(Policy = Policies.RequiresElevation)]
     public Task<ActionResult> Test(CancellationToken ct) =>
         Answer("test", AsksPerMinute, async me => new { Linked = await seerr.FindUser(me, ct).ConfigureAwait(false) is not null });
+
+    private Task<ActionResult> Look<T>(string type, Func<SeerrUser, string, Task<T>> work, CancellationToken ct)
+        where T : notnull =>
+        Answer("look", LooksPerMinute, async me =>
+        {
+            var user = await Requester(me, ct).ConfigureAwait(false);
+            return (type == "movie" ? user.Movies : user.Shows) ? await work(user, type).ConfigureAwait(false) : throw NotAllowed();
+        });
 
     private static SeerrException NotAllowed() => new(403, "Your account isn't allowed to request this.");
 

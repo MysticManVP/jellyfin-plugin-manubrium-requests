@@ -182,6 +182,54 @@ public class Tests
     }
 
     [Fact]
+    public async Task Tells_about_a_movie()
+    {
+        var fake = new Fake(_ => (200, """
+            {"backdropPath":"/b.jpg","runtime":160,"status":"Released","releaseDate":"2026-12-16","voteAverage":7.44,"voteCount":9,
+             "genres":[{"id":1,"name":"Adventure"}],"mediaInfo":{"requests":[{"requestedBy":{"email":"someone"}}]},
+             "releases":{"results":[{"iso_3166_1":"DE","release_dates":[{"certification":"12","type":3,"release_date":"2026-12-17T00:00:00.000Z"}]},
+               {"iso_3166_1":"US","release_dates":[{"certification":"","type":1,"release_date":"2026-12-10T00:00:00.000Z"},{"certification":"PG-13","type":4,"release_date":"2026-12-23T00:00:00.000Z"},{"type":3,"release_date":"2026-12-18T00:00:00.000Z"}]}]}}
+            """));
+        var a = await Client(fake).About(new SeerrUser(7, true, true), "movie", 9, default);
+        Assert.Equal(("GET http://127.0.0.1:5055/api/v1/movie/9", "7", null), fake.Seen[0]);
+        Assert.Equal(("/b.jpg", "PG-13", 160, null, "Released", 74), (a.Backdrop, a.Rated, a.Minutes, a.Seasons, a.Status, a.Tmdb));
+        Assert.Equal(["Adventure"], a.Genres);
+        Assert.Equal([new("theaters", "2026-12-18"), new("digital", "2026-12-23")], a.Dates);
+        Assert.DoesNotContain("someone", JsonSerializer.Serialize(a));
+    }
+
+    [Fact]
+    public async Task Tells_about_a_show_and_copes_with_nothing()
+    {
+        var fake = new Fake(_ => (200, """
+            {"backdropPath":"//evil.example/x.jpg","numberOfSeasons":5,"status":"Returning Series","firstAirDate":"2021-03-14","nextEpisodeToAir":{"airDate":"2027-01-09"},
+             "contentRatings":{"results":[{"iso_3166_1":"US","rating":"TV-14"}]},"voteAverage":0,"voteCount":0}
+            """));
+        var a = await Client(fake).About(new SeerrUser(7, true, true), "tv", 9, default);
+        Assert.Equal((null, "TV-14", null, 5, null), (a.Backdrop, a.Rated, a.Minutes, a.Seasons, a.Tmdb));
+        Assert.Equal([new("first", "2021-03-14"), new("next", "2027-01-09")], a.Dates);
+        foreach (var type in new[] { "movie", "tv" })
+        {
+            var none = await Client(new Fake(_ => (200, """{"releases":null,"nextEpisodeToAir":null,"releaseDate":"soon","genres":null}"""))).About(new SeerrUser(7, true, true), type, 9, default);
+            Assert.Empty(none.Dates);
+            Assert.Empty(none.Genres);
+        }
+    }
+
+    [Theory]
+    [InlineData("movie", 200, """{"rt":{"criticsRating":"Certified Fresh","criticsScore":78,"audienceRating":"Spilled","audienceScore":40},"imdb":{"criticsScore":7.5}}""", 78, true, 40, false, 7.5)]
+    [InlineData("movie", 200, """{"imdb":{"criticsScore":7.5}}""", null, false, null, false, 7.5)]
+    [InlineData("tv", 200, """{"criticsRating":"Rotten","criticsScore":0,"audienceScore":0}""", 0, false, null, false, null)]
+    [InlineData("tv", 404, "{}", null, false, null, false, null)]
+    [InlineData("movie", 500, "{}", null, false, null, false, null)]
+    public async Task Reads_ratings(string type, int status, string body, int? critics, bool fresh, int? audience, bool upright, double? imdb)
+    {
+        var fake = new Fake(_ => (status, body));
+        Assert.Equal(new Ratings(critics, fresh, audience, upright, imdb), await Client(fake).Ratings(new SeerrUser(7, true, true), type, 9, default));
+        Assert.EndsWith(type == "tv" ? "/tv/9/ratings" : "/movie/9/ratingscombined", fake.Seen[0].Line);
+    }
+
+    [Fact]
     public void Web_page_gets_the_script_once_and_only_where_expected()
     {
         var page = WebPage.AddTo("<html><body>x</body></html>");

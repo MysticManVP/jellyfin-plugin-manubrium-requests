@@ -20,6 +20,15 @@ public record TitlePage(int Page, int TotalPages, IReadOnlyList<Title> Results);
 
 public record Season(int Number, string Name, int Episodes, string State);
 
+/// <summary><c>Kind</c>: theaters, digital, disc or release for movies; first or next (episode) for shows. <c>Day</c>: yyyy-MM-dd.</summary>
+public record KeyDate(string Kind, string Day);
+
+/// <summary>What Seerr's own page says about a title. <c>Tmdb</c> is out of 100.</summary>
+public record About(string? Backdrop, string? Rated, int? Minutes, int? Seasons, IReadOnlyList<string> Genres, string? Status, IReadOnlyList<KeyDate> Dates, int? Tmdb);
+
+/// <summary>Rotten Tomatoes out of 100, and IMDb out of 10 (Seerr has that for movies only).</summary>
+public record Ratings(int? Critics, bool CriticsFresh, int? Audience, bool AudienceFresh, double? Imdb);
+
 /// <summary>
 /// Everything the plugin can ask of Seerr. There is no "forward this path" call: each method builds its own
 /// address from checked numbers and an escaped search text, and copies only named fields out of the answer.
@@ -126,6 +135,77 @@ public partial class SeerrClient : IDisposable
             .ToList();
     }
 
+    public async Task<About> About(SeerrUser user, string type, int id, CancellationToken ct)
+    {
+        var movie = type == "movie";
+        using var res = await Send(HttpMethod.Get, (movie ? "movie/" : "tv/") + Num(id), user, null, ct).ConfigureAwait(false);
+        using var doc = await Read(res, ct).ConfigureAwait(false);
+        var t = doc.RootElement;
+        var dates = new List<KeyDate>();
+        void Add(string kind, string? date)
+        {
+            if (date?.Length >= 10 && DateOnly.TryParseExact(date[..10], "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+            {
+                dates.Add(new KeyDate(kind, date[..10]));
+            }
+        }
+
+        // Age ratings and release dates are those of the US, as in Seerr unless another region is chosen there.
+        string? rated;
+        if (movie)
+        {
+            var releases = List(Part(t, "releases"), "results").Where(r => Text(r, "iso_3166_1") == "US").SelectMany(r => List(r, "release_dates")).ToList();
+            rated = releases.Select(r => Text(r, "certification")).FirstOrDefault(c => c is not null);
+            foreach (var (kind, number) in new[] { ("theaters", 3), ("digital", 4), ("disc", 5) })
+            {
+                Add(kind, releases.Where(r => Int(r, "type") == number).Select(r => Text(r, "release_date")).FirstOrDefault(d => d is not null));
+            }
+
+            if (dates.Count == 0)
+            {
+                Add("release", Text(t, "releaseDate"));
+            }
+        }
+        else
+        {
+            rated = List(Part(t, "contentRatings"), "results").Where(r => Text(r, "iso_3166_1") == "US").Select(r => Text(r, "rating")).FirstOrDefault(c => c is not null);
+            Add("first", Text(t, "firstAirDate"));
+            Add("next", Text(Part(t, "nextEpisodeToAir"), "airDate"));
+        }
+
+        return new About(
+            Picture(Text(t, "backdropPath")),
+            Clip(rated, 20),
+            movie && Int(t, "runtime") is > 0 and var minutes ? minutes : null,
+            !movie && Int(t, "numberOfSeasons") is > 0 and var seasons ? seasons : null,
+            List(t, "genres").Select(g => Clip(Text(g, "name"), 40)).OfType<string>().Take(4).ToList(),
+            Clip(Text(t, "status"), 40),
+            dates,
+            Int(t, "voteCount") > 0 && Number(t, "voteAverage") is { } votes ? Score(votes * 10) : null);
+    }
+
+    /// <summary>Seerr looks these up elsewhere, so they can be slow or missing. Missing ones are simply left out.</summary>
+    public async Task<Ratings> Ratings(SeerrUser user, string type, int id, CancellationToken ct)
+    {
+        var movie = type == "movie";
+        using var res = await Send(HttpMethod.Get, movie ? "movie/" + Num(id) + "/ratingscombined" : "tv/" + Num(id) + "/ratings", user, null, ct).ConfigureAwait(false);
+        if (res.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.InternalServerError)
+        {
+            return new Ratings(null, false, null, false, null);
+        }
+
+        using var doc = await Read(res, ct).ConfigureAwait(false);
+        var rt = movie ? Part(doc.RootElement, "rt") : doc.RootElement;
+        var critics = Text(rt, "criticsRating");
+        var audience = Text(rt, "audienceRating");
+        return new Ratings(
+            critics is null ? null : Score(Number(rt, "criticsScore")),
+            critics is not null and not "Rotten",
+            audience is null || Number(rt, "audienceScore") is not > 0 ? null : Score(Number(rt, "audienceScore")),
+            audience is not null and not "Spilled",
+            Number(Part(doc.RootElement, "imdb"), "criticsScore") is > 0 and <= 10 and var imdb ? Math.Round(imdb, 1) : null);
+    }
+
     /// <summary>Asks for a title as this person, so Seerr applies their own permissions, limits and approval rules.</summary>
     /// <returns>True if it was approved right away.</returns>
     public async Task<bool> Request(SeerrUser user, string type, int id, IReadOnlyCollection<int>? seasons, CancellationToken ct)
@@ -196,14 +276,13 @@ public partial class SeerrClient : IDisposable
                 ? State(Int(m, "status"))
                 : "none";
             var date = Text(r, movie ? "releaseDate" : "firstAirDate");
-            var poster = Text(r, "posterPath");
             list.Add(new Title(
                 Int(r, "id")!.Value,
                 type!,
                 name,
                 date?.Length >= 4 ? date[..4] : null,
                 Clip(Text(r, "overview"), 2000),
-                poster is not null && PosterPath().IsMatch(poster) ? poster : null,
+                Picture(Text(r, "posterPath")),
                 state));
         }
 
@@ -280,23 +359,34 @@ public partial class SeerrClient : IDisposable
         _ => "none",
     };
 
+    private static string? Picture(string? path) => path is not null && PicturePath().IsMatch(path) ? path : null;
+
+    private static int? Score(double? n) => n is >= 0 and <= 100 ? (int)Math.Round(n.Value, MidpointRounding.AwayFromZero) : null;
+
     private static string Num(int n) => n.ToString(CultureInfo.InvariantCulture);
 
+    /// <summary>The object with this name, or nothing to read from.</summary>
+    private static JsonElement Part(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Object ? v : default;
+
+    private static double? Number(JsonElement e, string name) =>
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetDouble(out var n) ? n : null;
+
     private static string? Text(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.String && v.GetString() is { Length: > 0 } s ? s : null;
 
     private static int? Int(JsonElement e, string name) =>
         e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Number && v.TryGetInt32(out var n) ? n : null;
 
     private static IEnumerable<JsonElement> List(JsonElement e, string name) =>
-        e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
+        e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var v) && v.ValueKind == JsonValueKind.Array
             ? v.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.Object)
             : [];
 
     private static string? Clip(string? s, int max) => s?.Length > max ? s[..max] : s;
 
     [GeneratedRegex(@"^/[A-Za-z0-9_-]{1,80}\.(jpg|png|webp)\z")]
-    private static partial Regex PosterPath();
+    private static partial Regex PicturePath();
 
     public void Dispose()
     {
